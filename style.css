@@ -201,3 +201,33 @@ ol.top li span { color: var(--grijs); white-space: nowrap; }
   .tregel .rechts { grid-column: 4; justify-content: flex-start; }
   .posters { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 22px 16px; }
 }
+
+/* Mijn kast */
+.legenda { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; font-weight: 800; text-transform: uppercase; margin: 18px 0; }
+.legenda span { display: flex; align-items: center; gap: 6px; }
+.legenda i { width: 14px; height: 14px; border: 2px solid var(--zwart); display: inline-block; }
+.legenda i.stip { border-style: dashed; background: #fff; }
+.kast { border: 4px solid var(--zwart); box-shadow: 8px 8px 0 var(--zwart); background: #8a5a2b; padding: 14px; }
+.plank { background: #3b2412; border: 3px solid var(--zwart); padding: 12px 10px 0;
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 3px; row-gap: 0;
+  /* elke rij ruggen krijgt een plank eronder */
+  background-image: linear-gradient(to bottom, transparent 232px, #111 232px, #111 235px, #c8873f 235px, #c8873f 250px, #111 250px, #111 253px, #3b2412 253px);
+  background-size: 100% 265px; }
+.rug { position: relative; flex: none; width: 36px; height: 220px; margin-bottom: 45px; box-sizing: border-box; border: 2px solid var(--zwart); cursor: grab; overflow: hidden; transition: transform .1s; }
+.rug.breed { width: 40px; }
+.rug:hover { transform: translateY(-6px); }
+.rug.mist { border: 2px dashed #e7d3b8; background: rgba(255,255,255,.06) !important; }
+.rug.mist .tekst, .rug.mist .jr { color: #e7d3b8; }
+.rug.mist .band { color: #e7d3b8; font-size: 14px; }
+.rug.mist .logo img { opacity: .45; }
+.rug.gekozen { outline: 3px solid var(--geel); outline-offset: 2px; transform: translateY(-10px); }
+.rug.sleept { opacity: .35; }
+.rug.doel { box-shadow: -5px 0 0 var(--geel); }
+.rug .band { position: absolute; top: 0; left: 0; right: 0; height: 22px; color: #fff; font-size: 8px; font-weight: 800; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.rug .jr { position: absolute; bottom: 0; left: 0; right: 0; height: 18px; color: #fff; font-size: 9px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.rug .tekst { position: absolute; top: 26px; bottom: 20px; left: 0; right: 0; writing-mode: vertical-rl; display: flex; align-items: center; color: #fff; font-weight: 800; font-size: 11px; letter-spacing: .3px; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.rug .logo { position: absolute; top: 26px; left: 100%; width: 174px; height: 32px; transform-origin: top left; transform: rotate(90deg); display: flex; align-items: center; justify-content: center; }
+.rug.breed .logo { height: 36px; }
+.rug .logo img { max-width: 94%; max-height: 26px; object-fit: contain; }
+.kast-keuze { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; border: var(--rand); background: var(--geel); box-shadow: var(--schaduw); padding: 16px 20px; margin-bottom: 24px; }
+@media (max-width: 760px) { .rug:hover { transform: none; } }

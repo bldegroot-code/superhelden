@@ -33,12 +33,14 @@ Een privé-overzicht van alle superheldenfilms en -series. Je ziet per titel of 
 1. Open de site en log in met bldegroot@gmail.com. Je komt vanzelf op de pagina **Beheer** (het tandwiel).
 2. Klik op **Importeer films.json**.
 3. Klik daarna op **Start ophalen** om bij alle titels de posters en trailers op te halen. Dit duurt een paar minuten.
-4. Controleer daarna een paar titels. Is de koppeling verkeerd, dan pas je die aan op de filmpagina met **Opnieuw ophalen via TMDb**.
+4. Klik op **Logo's ophalen** voor de logo's op de ruggen in Mijn kast. Titels die je ná deze versie koppelt of toevoegt, krijgen hun logo automatisch.
+5. Controleer daarna een paar titels. Is de koppeling verkeerd, dan pas je die aan op de filmpagina met **Opnieuw ophalen via TMDb**.
 
 ## Gebruik
 - **Rating, gezien, bezit, verlanglijst en notitie** pas je aan op de filmpagina. Alles wordt direct opgeslagen.
 - **Gegevens bewerken** gebruik je voor universum, deel, cijfers (zoals de eindstand VS), de releasedatum of een eigen YouTube-trailercode.
 - **+ Toevoegen** zoekt een nieuwe titel op TMDb. Poster, trailer en cast worden dan automatisch ingevuld.
+- **Mijn kast** toont je schijven als ruggen in een kast. Versleep ze of klik erop en gebruik de pijlen. Je volgorde wordt opgeslagen. Gestippelde ruggen zijn films die je nog niet hebt.
 - **Back-up** maak je via Beheer → Download back-up.
 - **Bekijken zonder in te loggen** kan met `?demo` achter de URL. Je ziet dan de startdata, maar wijzigingen worden niet bewaard.
 

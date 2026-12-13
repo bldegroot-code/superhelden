@@ -98,7 +98,7 @@ async function tmdbZoek(titel, jaar, type) {
 }
 
 async function tmdbDetails(id, type) {
-  const d = await tmdb(`${type}/${id}`, { append_to_response: 'videos,credits,external_ids', include_video_language: 'en,nl,null' });
+  const d = await tmdb(`${type}/${id}`, { append_to_response: 'videos,credits,external_ids,images', include_video_language: 'en,nl,null', include_image_language: 'en,null' });
   const vids = (d.videos?.results || []).filter(v => v.site === 'YouTube');
   const trailer = vids.find(v => v.type === 'Trailer' && v.official) || vids.find(v => v.type === 'Trailer') || vids.find(v => v.type === 'Teaser');
   const regie = type === 'movie' ? (d.credits?.crew || []).filter(c => c.job === 'Director').map(c => c.name).join(', ') : (d.created_by || []).map(c => c.name).join(', ');
@@ -112,6 +112,7 @@ async function tmdbDetails(id, type) {
     cast: (d.credits?.cast || []).slice(0, 8).map(c => c.name),
     imdbId: d.external_ids?.imdb_id || d.imdb_id || null,
     omschrijving: d.overview || '',
+    logo: ((d.images?.logos || []).sort((a, b) => (b.iso_639_1 === 'en') - (a.iso_639_1 === 'en') || b.vote_average - a.vote_average)[0] || {}).file_path || null,
     tmdbBudget: d.budget ? Math.round(d.budget / 1e5) / 10 : null,
     tmdbOpbrengst: d.revenue ? Math.round(d.revenue / 1e5) / 10 : null,
   };
@@ -136,7 +137,7 @@ async function verrijk(f, tmdbId) {
 /* ============ pagina's ============ */
 const ROUTES = {
   '': home, films: films, universums: universumLijst, universum: universum, film: filmPagina,
-  collectie: collectie, statistieken: statistieken, toevoegen: toevoegen, beheer: beheer, bewerk: bewerk,
+  collectie: collectie, kast: kast, statistieken: statistieken, toevoegen: toevoegen, beheer: beheer, bewerk: bewerk,
 };
 
 function route() {
@@ -408,6 +409,103 @@ function bewerk(id) {
   document.getElementById('weg').onclick = async () => { if (confirm(`"${f.titel}" verwijderen?`)) { await verwijder(f); toast('Verwijderd'); location.hash = '#/films'; } };
 }
 
+/* ---------- Mijn kast ---------- */
+const kastState = { ontbrekend: true, bron: '', keuze: null };
+const FORMAAT_BAND = { '4K UHD': ['#111', '4K UHD'], 'Blu-ray': ['#1d4ed8', 'BLU-RAY'], DVD: ['#9ca3af', 'DVD'], Steelbook: ['#6b7280', 'STEEL'], Digitaal: ['#0f766e', 'DIGI'] };
+
+function kastLijst() {
+  const inBezit = FILMS.filter(f => f.bezit?.some(x => x !== 'Digitaal'));
+  const mist = kastState.ontbrekend ? FILMS.filter(f => f.status === 'verschenen' && f.type === 'film' && !f.bezit?.length) : [];
+  let l = [...inBezit, ...mist];
+  if (kastState.bron) l = l.filter(f => bronGroep(f.bron) === kastState.bron);
+  // eigen volgorde eerst; titels zonder plek volgen op release
+  return l.sort((a, b) => (a.kastPlek ?? 1e6) - (b.kastPlek ?? 1e6) || sorteerRelease(a, b));
+}
+
+function rugHtml(f) {
+  const heb = f.bezit?.length;
+  const fmt = heb ? (f.bezit.includes('4K UHD') ? '4K UHD' : f.bezit.includes('Blu-ray') ? 'Blu-ray' : f.bezit[0]) : null;
+  const [band, label] = fmt ? FORMAAT_BAND[fmt] || ['#111', fmt] : ['transparent', '+'];
+  const kleur = heb ? (f.rugKleur || '#1b1b1b') : 'transparent';
+  const logo = f.logo ? `<span class="logo"><img src="https://image.tmdb.org/t/p/w300${f.logo}" alt="${esc(f.titel)}" loading="lazy"></span>` : `<span class="tekst">${esc(f.titel)}</span>`;
+  return `<div class="rug ${heb ? '' : 'mist'} ${kastState.keuze === f.id ? 'gekozen' : ''} ${fmt === '4K UHD' ? 'breed' : ''}" draggable="true" data-id="${f.id}" title="${esc(f.titel)} (${f.jaar ?? ''})" style="background:${kleur}">
+    <span class="band" style="background:${band}">${label}</span>${logo}<span class="jr">'${String(f.jaar ?? '').slice(2)}</span></div>`;
+}
+
+function kast() {
+  const lijst = kastLijst();
+  const heb = lijst.filter(f => f.bezit?.length).length;
+  const k = film(kastState.keuze);
+  $app.innerHTML = `<section style="margin-top:28px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+      <div><h1>Mijn kast</h1><p class="muted" style="margin:0">${heb} in bezit · ${lijst.length - heb} ontbreken · sleep een schijf naar een andere plek, of klik erop en gebruik de pijlen.</p></div>
+      <div class="chips">
+        ${['', 'Marvel', 'DC', 'Overig'].map(b => `<button class="chip ${kastState.bron === b ? 'aan' : ''}" data-bron="${b}">${b || 'Alles'}</button>`).join('')}
+        <button class="chip ${kastState.ontbrekend ? 'aan' : ''}" id="kOnt">Ontbrekende ${kastState.ontbrekend ? 'aan' : 'uit'}</button>
+        <button class="chip" id="kRel">Zet op release</button>
+      </div>
+    </div>
+    <div class="legenda"><span><i style="background:#1d4ed8"></i>Blu-ray</span><span><i style="background:#111"></i>4K Ultra HD</span><span><i style="background:#9ca3af"></i>DVD</span><span><i class="stip"></i>Nog niet in bezit</span></div>
+    ${k ? `<div class="kast-keuze">
+      <div style="flex:1 1 300px"><div class="muted" style="color:#111">${k.bezit?.length ? 'IN BEZIT · ' + esc(k.bezit.join(', ').toUpperCase()) : 'NOG NIET IN BEZIT'}</div>
+        <div class="hero-titel" style="font-size:34px">${esc(k.titel)}</div><div style="font-weight:600">${k.jaar ?? ''} · plek ${lijst.indexOf(k) + 1} in je kast</div></div>
+      <div class="chips">
+        <button class="knop" data-stap="-1">← Naar links</button><button class="knop" data-stap="1">Naar rechts →</button>
+        ${k.bezit?.length ? '' : '<button class="knop primair" data-koop="Blu-ray">Gekocht: Blu-ray</button><button class="knop primair" data-koop="4K UHD">Gekocht: 4K</button>'}
+        <a class="knop" href="#/film/${k.id}">Filmpagina</a><button class="knop" id="kSluit">✕</button>
+      </div></div>` : ''}
+    <div class="kast" id="kast"><div class="plank">${lijst.map(rugHtml).join('')}</div></div>
+  </section>`;
+
+  $app.querySelectorAll('[data-bron]').forEach(b => b.onclick = () => { kastState.bron = b.dataset.bron; kast(); });
+  document.getElementById('kOnt').onclick = () => { kastState.ontbrekend = !kastState.ontbrekend; kast(); };
+  document.getElementById('kRel').onclick = async () => {
+    if (!confirm('Je eigen volgorde vervangen door de volgorde op releasedatum?')) return;
+    await bewaarVolgorde(lijst.slice().sort(sorteerRelease)); kast(); toast('Kast staat op release');
+  };
+  if (k) {
+    document.getElementById('kSluit').onclick = () => { kastState.keuze = null; kast(); };
+    $app.querySelectorAll('[data-stap]').forEach(b => b.onclick = async () => {
+      const i = lijst.indexOf(k), j = i + +b.dataset.stap;
+      if (j < 0 || j >= lijst.length) return;
+      const l = lijst.slice(); [l[i], l[j]] = [l[j], l[i]]; await bewaarVolgorde(l); kast();
+    });
+    $app.querySelectorAll('[data-koop]').forEach(b => b.onclick = async () => { await bewaar(k, { bezit: [b.dataset.koop], verlanglijst: false }); toast('Toegevoegd aan je kast'); kast(); });
+  }
+  let sleep = null;
+  $app.querySelectorAll('.rug').forEach(el => {
+    el.onclick = () => { kastState.keuze = kastState.keuze === el.dataset.id ? null : el.dataset.id; kast(); };
+    el.ondragstart = e => { sleep = el.dataset.id; el.classList.add('sleept'); e.dataTransfer.effectAllowed = 'move'; };
+    el.ondragend = () => el.classList.remove('sleept');
+    el.ondragover = e => { e.preventDefault(); el.classList.add('doel'); };
+    el.ondragleave = () => el.classList.remove('doel');
+    el.ondrop = async e => {
+      e.preventDefault(); el.classList.remove('doel');
+      if (!sleep || sleep === el.dataset.id) return;
+      const l = lijst.filter(f => f.id !== sleep);
+      l.splice(l.findIndex(f => f.id === el.dataset.id), 0, film(sleep));
+      await bewaarVolgorde(l); kast();
+    };
+  });
+}
+
+async function bewaarVolgorde(l) {
+  const wijzig = l.map((f, i) => [f, i]).filter(([f, i]) => f.kastPlek !== i);
+  wijzig.forEach(([f, i]) => f.kastPlek = i);
+  if (DEMO || !wijzig.length) return;
+  for (let i = 0; i < wijzig.length; i += 400) {
+    const b = fb.writeBatch(fb.db);
+    wijzig.slice(i, i + 400).forEach(([f, p]) => b.set(fb.doc(fb.db, 'films', f.id), { kastPlek: p }, { merge: true }));
+    await b.commit();
+  }
+}
+
+async function tmdbLogo(f) {
+  const r = await tmdb(`${f.tmdbType}/${f.tmdbId}/images`, { include_image_language: 'en,null' });
+  const logos = (r.logos || []).sort((a, b) => (b.iso_639_1 === 'en') - (a.iso_639_1 === 'en') || b.vote_average - a.vote_average);
+  return logos[0]?.file_path || null;
+}
+
 /* ---------- Collectie ---------- */
 let collTab = 'bezit';
 function collectie() {
@@ -526,6 +624,8 @@ function beheer() {
         <p>In de database: <b>${FILMS.length}</b> titels</p><button class="knop" id="imp">Importeer films.json</button></div>
       <div class="blok"><h3>2. Posters en trailers ophalen</h3><p class="muted">Koppelt elke titel zonder TMDb-gegevens automatisch aan de beste zoekmatch. Controleer daarna twijfelgevallen op de filmpagina.</p>
         <p>Nog te koppelen: <b id="nz">${zonder.length}</b></p><button class="knop" id="verr">Start ophalen</button><div class="voortgang"><div id="vb"></div></div><p class="muted" id="vt"></p></div>
+      <div class="blok"><h3>3. Logo's voor de kast</h3><p class="muted">Haalt het titellogo op voor titels die al aan TMDb gekoppeld zijn.</p>
+        <p>Zonder logo: <b id="nl">${FILMS.filter(f => f.tmdbId && f.logo === undefined).length}</b></p><button class="knop" id="logos">Logo's ophalen</button><div class="voortgang"><div id="lb"></div></div><p class="muted" id="lt"></p></div>
       <div class="blok"><h3>Back-up</h3><p class="muted">Download al je gegevens als JSON-bestand.</p><button class="knop" id="exp">Download back-up</button></div>
     </div></section>`;
   if (!DEMO) document.getElementById('uit').onclick = e => { e.preventDefault(); fb.signOut(fb.auth); };
@@ -554,6 +654,20 @@ function beheer() {
     }
     document.getElementById('vt').innerHTML = `${ok} gekoppeld. ${mis.length ? 'Niet gevonden: ' + esc(mis.join(', ')) : ''}`;
     document.getElementById('nz').textContent = FILMS.filter(f => !f.tmdbId).length;
+    e.target.disabled = false;
+  };
+  document.getElementById('logos').onclick = async e => {
+    e.target.disabled = true;
+    const lijst = FILMS.filter(f => f.tmdbId && f.logo === undefined);
+    let ok = 0;
+    for (let i = 0; i < lijst.length; i++) {
+      const f = lijst[i];
+      try { const logo = await tmdbLogo(f); await bewaar(f, { logo }); if (logo) ok++; } catch {}
+      document.getElementById('lb').style.width = ((i + 1) / lijst.length * 100) + '%';
+      document.getElementById('lt').textContent = `${i + 1}/${lijst.length} · ${f.titel}`;
+      await new Promise(r => setTimeout(r, 100));
+    }
+    document.getElementById('lt').textContent = `${ok} logo's gevonden, ${lijst.length - ok} titels zonder logo (die tonen de titel als tekst).`;
     e.target.disabled = false;
   };
   document.getElementById('exp').onclick = () => {
