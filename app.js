@@ -156,6 +156,22 @@ function home() {
   const recent = v.filter(f => f.release && f.release <= VANDAAG).sort(sorteerRelease).slice(-6).reverse();
   const top = Object.entries(universums()).sort((a, b) => b[1].length - a[1].length).slice(0, 8);
   $app.innerHTML = `
+    ${binnenkort[0] ? (() => { const f = binnenkort[0], d = Math.ceil((new Date(f.release) - new Date(VANDAAG)) / 864e5); return `
+    <section class="hero">
+      <a class="hero-blok" href="#/film/${f.id}" style="background:${bronKleur(f.bron)}">
+        <span class="sticker">NOG ${d} ${d === 1 ? 'DAG' : 'DAGEN'}!</span>
+        <span class="hero-meta">${esc(f.deel || f.universum || '').toUpperCase()}</span>
+        <span class="hero-titel">${esc(f.titel)}</span>
+        <span class="hero-sub">${datumNL(f.release)}${f.universum ? ' · ' + esc(f.universum) : ''}</span>
+        <span class="knop wit">${f.trailer ? '▶ BEKIJK DE TRAILER' : 'BEKIJK DETAILS'}</span>
+      </a>
+      <div class="hero-kpis">
+        <div><b>${FILMS.filter(x => x.bezit?.length).length}</b>IN MIJN KAST</div>
+        <div><b>${FILMS.filter(x => x.gezien).length}</b>GEZIEN</div>
+        <div><b>${verschenen().length}</b>VERSCHENEN</div>
+        <div class="zwart"><b>${(gem(FILMS.filter(x => x.rating), 'rating') ?? 0).toFixed(1).replace('.', ',')}★</b>MIJN GEMIDDELDE</div>
+      </div>
+    </section>`; })() : ''}
     <section style="margin-top:32px">
       <h1>Alle superheldenfilms op één plek</h1>
       <p class="muted" style="font-size:15px;margin:0 0 20px">Van ${esc(FILMS.slice().sort(sorteerRelease)[0]?.titel || '')} (${FILMS.slice().sort(sorteerRelease)[0]?.jaar || ''}) tot de aangekondigde titels van ${Math.max(...FILMS.map(f => f.jaar || 0))}.</p>
@@ -168,7 +184,7 @@ function home() {
         <div class="kpi"><div class="l">Totale opbrengst</div><div class="w">${geld(som(v, 'wereldwijd'))}</div><div class="s">wereldwijd</div></div>
       </div>
     </section>
-    ${binnenkort.length ? `<section><h2>Binnenkort</h2><div class="posters">${binnenkort.map(f => {
+    ${binnenkort.length > 1 ? `<section><h2>Binnenkort</h2><div class="posters">${binnenkort.slice(1).map(f => {
       const dagen = Math.ceil((new Date(f.release) - new Date(VANDAAG)) / 864e5);
       return kaart(f).replace('</a>', `<span class="label blauw">nog ${dagen} ${dagen === 1 ? 'dag' : 'dagen'}</span></a>`);
     }).join('')}</div></section>` : ''}
@@ -414,7 +430,7 @@ function collectie() {
 
 /* ---------- Statistieken ---------- */
 const grafieken = [];
-const KLEUR = { Marvel: '#c5221f', DC: '#1a73e8', Overig: '#9aa0a6' };
+const KLEUR = { Marvel: '#d00000', DC: '#1d4ed8', Overig: '#111111' };
 
 function statistieken() {
   grafieken.forEach(g => g.destroy()); grafieken.length = 0;
@@ -448,7 +464,7 @@ function statistieken() {
     </div></section>`;
 
   if (!window.Chart) return;
-  Chart.defaults.font.family = 'Roboto, Arial, sans-serif'; Chart.defaults.color = '#5f6368';
+  Chart.defaults.font.family = 'Inter, Arial, sans-serif'; Chart.defaults.color = '#111'; Chart.defaults.font.weight = 600;
   const maak = (id, cfg) => grafieken.push(new Chart(document.getElementById(id), { ...cfg, options: { maintainAspectRatio: false, ...cfg.options } }));
 
   const jaren = [...new Set(verschenen().map(f => f.jaar).filter(Boolean))].sort();
@@ -461,7 +477,7 @@ function statistieken() {
   const dec = [...new Set(v.map(f => Math.floor(f.jaar / 10) * 10))].sort().filter(d => d >= 1970);
   maak('c3', { type: 'bar', data: { labels: dec.map(d => d + 's'), datasets: ['Marvel', 'DC'].map(b => ({ label: b, backgroundColor: KLEUR[b], borderRadius: 4, data: dec.map(d => Math.round(som(v.filter(f => Math.floor(f.jaar / 10) * 10 === d && bronGroep(f.bron) === b), 'wereldwijd'))) })) } });
 
-  maak('c4', { type: 'bar', data: { labels: ['1 ★', '2 ★', '3 ★', '4 ★', '5 ★'], datasets: [{ label: 'Gem. RT-score bij mijn rating', backgroundColor: '#1a73e8', borderRadius: 4, data: [1, 2, 3, 4, 5].map(n => Math.round(gem(beoordeeld.filter(f => f.rating === n), 'rt') ?? 0)) }] },
+  maak('c4', { type: 'bar', data: { labels: ['1 ★', '2 ★', '3 ★', '4 ★', '5 ★'], datasets: [{ label: 'Gem. RT-score bij mijn rating', backgroundColor: '#ffd400', borderColor: '#111', borderWidth: 2, data: [1, 2, 3, 4, 5].map(n => Math.round(gem(beoordeeld.filter(f => f.rating === n), 'rt') ?? 0)) }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { max: 100, title: { display: true, text: 'Gem. RT-score (%)' } } } } });
 
   const pnt = v.filter(f => f.budget && f.wereldwijd);
